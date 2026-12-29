@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Speise-Plan</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="symbol-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="symbol-180.png">
+<meta name="theme-color" content="#D9E2F3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Speise-Plan">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#fff;color:#213D6E;font:400 1.15rem/1.5 Arial,Helvetica,sans-serif}
+header{background:#D9E2F3;color:#2F5597;text-align:center;padding:1.1rem 1rem}h1{margin:0;font-size:2rem;line-height:1.2}
+main{max-width:36rem;margin:0 auto;padding:2rem 1.2rem 3rem}p{margin:0 0 1rem}h2{font-size:1.4rem;margin:0 0 .8rem;color:#2F5597}h3{font-size:1.1rem;margin:1.2rem 0 .2rem}
+label{display:block;font-weight:700;margin-bottom:.4rem}
+input{width:100%;font:inherit;font-size:1.3rem;padding:.7rem .8rem;border:3px solid #2F5597;border-radius:.6rem;color:inherit;background:#fff}
+button{font:inherit;font-weight:700;cursor:pointer;border:3px solid #213D6E;border-radius:.8rem;padding:.8rem 1.4rem;background:#fff;color:#213D6E}
+button.voll{display:block;width:100%;margin:1rem 0;font-size:1.4rem;background:#213D6E;color:#fff}button:disabled{background:#595959;border-color:#595959;cursor:default}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:4px solid #C25E00;outline-offset:3px}
+.klein{font-size:1rem;color:#474747}#meldung{min-height:1.6rem;font-weight:700;color:#A33A00}
+.reihe{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.6rem}.text{border-top:2px solid #8FA6D0;margin-top:1.6rem;padding-top:1.2rem;overflow-wrap:anywhere}a{color:#2F5597}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>Speise-Plan</h1></header>
+<main>
+<section id="s1">
+<p>Dieses Muster ist mit einem Passwort geschützt.</p>
+<label for="pw">Bitte das Passwort eingeben</label>
+<input id="pw" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore enterkeyhint="go">
+<button class="voll" id="auf" type="button">Öffnen</button>
+<p id="meldung" role="status"></p>
+<p class="klein">Das Passwort steht in der Arbeit, zu der das Muster gehört. Große und kleine Buchstaben, Leerzeichen und Satzzeichen spielen keine Rolle.</p>
+<p class="klein">Das Muster liegt bei GitHub. GitHub speichert beim Öffnen die IP-Adresse. Einzelheiten stehen hinter dem Passwort.</p>
+<noscript><p>Für das Muster muss JavaScript eingeschaltet sein.</p></noscript>
+</section>
+<section id="s2" hidden>
+<h2 id="s2-titel" tabindex="-1">Das Passwort stimmt.</h2>
+<button class="voll" id="los" type="button" disabled>Das Muster wird geladen</button>
+<div class="reihe"><button id="b-imp" type="button" aria-expanded="false" aria-controls="t-imp">Impressum</button><button id="b-dat" type="button" aria-expanded="false" aria-controls="t-dat">Datenschutzhinweis</button></div>
+<div class="text" id="t-imp" hidden></div>
+<div class="text" id="t-dat" hidden></div>
+</section>
+</main>
+<script>
+(() => {
+  // Alles außer dieser Seite liegt verschlüsselt in inhalt.bin und angaben.bin (AES-256-GCM, Schlüssel aus dem Passwort mit PBKDF2).
+  // Das Passwort bleibt im Arbeitsspeicher und wird weder gespeichert noch verschickt.
+  const SALZ = 'BaMUCEmB92XCOhSgWGJD1Q==', RUNDEN = 2000000, PROBE = 'ZwkkyrtHvPPW7poFZdxC9WoLn7dgDGvmEGdQMALVZKNHSw==', $ = id => document.getElementById(id);
+  const bytes = b => Uint8Array.from(atob(b), z => z.charCodeAt(0));
+  let anteil = 0, fertig = false;
+  const hole = async (pfad, melde) => {
+    const r = await fetch(pfad, {cache:'no-cache'}); if (!r.ok) throw new Error(pfad + ' ' + r.status);
+    const ganz = +r.headers.get('content-length') || 0; if (!melde || !r.body || !ganz) return new Uint8Array(await r.arrayBuffer());
+    const leser = r.body.getReader(), teile = []; let n = 0;
+    for (;;) { const {done, value} = await leser.read(); if (done) break; teile.push(value); n += value.length; melde(Math.min(99, Math.round(100 * n / ganz))); }
+    const alles = new Uint8Array(n); let o = 0; for (const t of teile) { alles.set(t, o); o += t.length; } return alles;
+  };
+  const zeige = p => { anteil = p; if (!fertig) $('los').textContent = `Das Muster wird geladen: ${p} Prozent`; };
+  const lade = () => hole('inhalt.bin', zeige).catch(() => null);
+  let inhalt = lade();
+  const schluessel = async wort => {
+    const roh = await crypto.subtle.importKey('raw', new TextEncoder().encode(wort.toLowerCase().replace(/[^a-z0-9]/g, '')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2', hash:'SHA-256', salt:bytes(SALZ), iterations:RUNDEN}, roh, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  };
+  const klar = async (s, d) => new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:d.subarray(0, 12)}, s, d.subarray(12)));
+  const melde = t => { $('meldung').textContent = t; };
+  let beschaeftigt = false;
+  const oeffne = async () => {
+    if (beschaeftigt) return; if (!$('pw').value.trim()) { melde('Bitte erst das Passwort eingeben.'); $('pw').focus(); return; }
+    if (!window.crypto?.subtle) { melde('Dieser Browser ist zu alt für das Muster.'); return; }
+    beschaeftigt = true; $('auf').disabled = true; melde('Einen Moment bitte.');
+    let s;
+    try { s = await schluessel($('pw').value); await klar(s, bytes(PROBE)); }
+    catch { beschaeftigt = false; $('auf').disabled = false; melde('Das Passwort stimmt nicht. Bitte die Schreibweise prüfen.'); $('pw').focus(); return; }
+    $('pw').value = ''; $('s1').hidden = true; $('s2').hidden = false; $('s2-titel').focus(); zeige(anteil);
+    angaben(s);
+    for (;;) {
+      const d = await inhalt;
+      if (d) { try { bereit(await klar(s, d)); return; } catch {} }
+      $('los').disabled = false; $('los').textContent = 'Laden hat nicht geklappt. Noch einmal versuchen';
+      await new Promise(w => { $('los').onclick = w; }); $('los').disabled = true; $('los').onclick = null; zeige(0); inhalt = lade();
+    }
+  };
+  const bereit = d => {
+    const n = new DataView(d.buffer, d.byteOffset).getUint32(0, true), liste = JSON.parse(new TextDecoder().decode(d.subarray(4, 4 + n))), start = 4 + n, adr = {};
+    let seite = '';
+    for (const [pfad, art, von, lang] of liste) { const teil = d.subarray(start + von, start + von + lang); if (pfad === 'index.html') seite = new TextDecoder().decode(teil); else adr[pfad] = URL.createObjectURL(new Blob([teil], {type:art})); }
+    for (const pfad in adr) seite = seite.split(`src="${pfad}"`).join(`src="${adr[pfad]}"`);
+    seite = seite.replace('<style>', () => `<script>window.DATEIEN=${JSON.stringify(adr)}<\/script>\n<style>`);
+    fertig = true; $('los').textContent = 'Zum Muster'; $('los').disabled = false;
+    $('los').onclick = () => { document.open(); document.write(seite); document.close(); };
+  };
+  const angaben = async s => {
+    let a = null, t = null; try { const v = JSON.parse(new TextDecoder().decode(await klar(s, bytes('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')))); t = v; a = JSON.parse(new TextDecoder().decode(await klar(s, await hole('angaben.bin')))); } catch {}
+    const teil = (ziel, art, text) => { const e = document.createElement(art); e.textContent = text; ziel.append(e); return e; };
+    const wer = ziel => { const p = document.createElement('p'); [a.name, a.strasse, a.ort, a.mail].filter(Boolean).forEach((z, i) => { if (i) p.append(document.createElement('br')); p.append(z); }); ziel.append(p); };
+    for (const [k, titel] of [['imp', 'Impressum'], ['dat', 'Datenschutzhinweis']]) {
+      const z = $('t-' + k); teil(z, 'h2', titel);
+      if (!a || !t) teil(z, 'p', 'Die Angaben fehlen noch.');
+      else for (const [art, text] of t[k]) { if (art === 'wer') wer(z); else if (art === 'link') { const p = teil(z, 'p', ''), l = document.createElement('a'); l.href = l.textContent = text; l.rel = 'noopener noreferrer'; l.target = '_blank'; p.append(l); } else teil(z, art, text); }
+      $('b-' + k).onclick = () => { const zu = z.hidden; for (const j of ['imp', 'dat']) { $('t-' + j).hidden = true; $('b-' + j).setAttribute('aria-expanded', 'false'); } if (zu) { z.hidden = false; $('b-' + k).setAttribute('aria-expanded', 'true'); z.scrollIntoView({block:'nearest'}); } };
+    }
+  };
+  $('auf').onclick = oeffne; $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') oeffne(); });
+})();
+</script>
+</body>
+</html>
